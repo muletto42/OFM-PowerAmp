@@ -48,6 +48,8 @@ Zusätzlich werden Statusinformationen, Metadaten sowie der Alive-Status zurück
 | **Mit Preset oder Szene starten** | Aktiviert Preset- oder Szenenstart nach Erkennung des Alive-Status | Ja / Nein |
 
 Nach erkannter Alive-Verbindung wird das konfigurierte Start-Preset/Szene mit kurzer Verzögerung gestartet.
+Wird dabei ein Preset gestartet (direkt oder über die Start-Szene), wartet das Modul zusätzlich, bis der Verstärker eine Internetverbindung meldet, und danach noch ca. 3 s. Hintergrund: Ein Preset mit Internetinhalt (z.B. Internetradio) würde ohne Verbindung vom Verstärker ignoriert. Meldet der Verstärker nach 90 s noch kein Internet, wird das Preset trotzdem gesendet.
+Ist zusätzlich AutoPlay aktiv, wartet AutoPlay auf das Start-Preset; wurde ein Preset gesendet, entfällt AutoPlay für diesen Start.
 
 | **Starten mit** | Wählt bei aktivierten Szenen Preset oder Szene aus | Preset / Szene |
 | **Preset beim Start** | Nummer des zu startenden Presets | Preset 1–8 |
@@ -174,7 +176,8 @@ Nach dem Entsperren sind alle Bedienbefehle wieder möglich. Ignorierte Befehle 
 Autoplay startet die Wiedergabe nach einem Neustart automatisch.  
 Ist Internetradio als Quelle gewählt, wird gewartet, bis eine Internetverbindung verfügbar ist.
 
-Vor dem Start wird der Wiedergabestatus beim Verstärker abgefragt. Läuft die Wiedergabe bereits (z.B. durch das Start-Preset), wird nichts gesendet, damit sie nicht pausiert wird. Bei aktiver Sperre wird AutoPlay übersprungen.
+Vor dem Start wird der Wiedergabestatus beim Verstärker abgefragt. Läuft die Wiedergabe bereits, wird nichts gesendet, damit sie nicht pausiert wird. Bei aktiver Sperre wird AutoPlay übersprungen.
+Ist „Mit Preset oder Szene starten“ aktiv, wartet AutoPlay, bis das Start-Preset bzw. die Start-Szene ausgeführt wurde. Wurde dabei ein Preset gestartet, entfällt AutoPlay für diesen Start.
 
 Nach jedem Neustart gilt die ETS-Einstellung. Über das Objekt "AutoPlay ein/aus" geänderte Werte gelten nur bis zum nächsten Neustart.
 

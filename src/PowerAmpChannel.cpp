@@ -1521,6 +1521,10 @@ void PowerAmpChannel::handleCustomAutoplay()
     if (!autoPlayEnabled || onetimeAutoPlayExecuted) return;
     if (!deviceAlive) return;
 
+    // Start-Preset/-Szene hat Vorrang: erst abwarten, bis es ausgeführt wurde
+    // (das Start-Preset wartet ggf. auf Internet, AutoPlay darf nicht vorher per POP starten)
+    if (startupPresetEnabled && !onetimeStartupPresetExecuted) return;
+
     // Gesperrt: AutoPlay für diesen Start überspringen
     if (_currentLocked)
     {
@@ -1599,55 +1603,119 @@ void PowerAmpChannel::handleCustomAutoMute()
 }
 
 
+// true, wenn beim Start ein Preset (PST) gesendet wird - direkt oder über die Start-Szene.
+// Gleiche Auswahl-Logik wie in handleStartupPreset() / applyScene().
+bool PowerAmpChannel::startupSendsPreset()
+{
+    // "Starten mit" ist in der ETS nur bei aktivierten Szenen sichtbar, sonst gilt Preset
+    if (ParamAMP_StartPresetMode && ParamAMP_ChScenesActive)
+    {
+        uint8_t startScene = ParamAMP_StartScene;
+        if (startScene == 0) return false;
+        for (uint8_t i = 0; i < AMP_SCENE_COUNT; i++)
+        {
+            if (knx.paramByte(AMP_ParamCalcIndex(sceneBlocks[i].scene)) != startScene) continue;
+            return knx.paramByte(AMP_ParamCalcIndex(sceneBlocks[i].preset)) != 0;
+        }
+        return false;
+    }
+    return ParamAMP_Preset != 0;
+}
+
 void PowerAmpChannel::handleStartupPreset()
 {
     if (!deviceAlive || !startupPresetEnabled || onetimeStartupPresetExecuted) return;
 
+    const unsigned long now = millis();
+
     if (!startupPresetPending)
     {
         startupPresetPending = true;
-        startupPresetStartTime = millis();
+        startupPresetStartTime = now;
+        startupPresetLastStaPoll = now;
+        startupPresetInternetSince = 0;
         logDebugP("[STARTUP] Startwert geplant in %lums", startupPreset_DELAY);
         return;
     }
 
-    if (millis() - startupPresetStartTime >= startupPreset_DELAY)
+    if (now - startupPresetStartTime < startupPreset_DELAY) return;
+
+    const bool sendsPreset = startupSendsPreset();
+
+    // Preset kann Internetinhalte enthalten (z.B. Internetradio): erst senden, wenn der Verstärker
+    // Internet meldet. Kommt kein Internet, wird nach STARTUP_PRESET_NET_TIMEOUT trotzdem gesendet.
+    if (sendsPreset && !_currentLocked)
     {
-        if (_currentLocked)
+        if (internetStatus)
         {
-            logDebugP("[STARTUP] gesperrt - Start-Preset/-Szene uebersprungen");
-        }
-        // "Starten mit" ist in der ETS nur bei aktivierten Szenen sichtbar, sonst gilt Preset
-        else if (ParamAMP_StartPresetMode && ParamAMP_ChScenesActive)
-        {
-            uint8_t startupPresetScene = ParamAMP_StartScene;
-            if (startupPresetScene != 0)
+            if (startupPresetInternetSince == 0)
             {
-                applyScene(startupPresetScene);
-                logDebugP("[STARTUP] Szene %u ausgeführt", startupPresetScene);
+                startupPresetInternetSince = now;
+                logDebugP("[STARTUP] Internet bereit - Start in %lums", STARTUP_PRESET_NET_SETTLE);
             }
-            else
-            {
-                logDebugP("[STARTUP] Keine Szene für Start konfiguriert");
-            }
+            if (now - startupPresetInternetSince < STARTUP_PRESET_NET_SETTLE) return;
         }
         else
         {
-            uint8_t startupPreset = ParamAMP_Preset;
-            if (startupPreset != 0)
+            startupPresetInternetSince = 0; // Internet (wieder) weg -> Wartezeit neu beginnen
+            if (now - startupPresetStartTime < STARTUP_PRESET_NET_TIMEOUT)
             {
-                startAndPlayPresetPlaylist_PST(startupPreset);
-                logDebugP("[STARTUP] Preset %u ausgeführt", startupPreset);
+                // Internet-Status kommt sonst nur alle START_INTERVAL per STA -> beim Warten öfter abfragen
+                if (now - startupPresetLastStaPoll >= STARTUP_PRESET_STA_POLL)
+                {
+                    startupPresetLastStaPoll = now;
+                    getDeviceStatus_STA();
+                }
+                return;
             }
-            else
-            {
-                logDebugP("[STARTUP] Kein Preset für Start konfiguriert");
-            }
+            logInfoP("[STARTUP] kein Internet nach %lus - Preset wird trotzdem gesendet", STARTUP_PRESET_NET_TIMEOUT / 1000);
         }
-
-        onetimeStartupPresetExecuted = true;
-        startupPresetPending = false;
     }
+
+    if (_currentLocked)
+    {
+        logDebugP("[STARTUP] gesperrt - Start-Preset/-Szene uebersprungen");
+    }
+    // "Starten mit" ist in der ETS nur bei aktivierten Szenen sichtbar, sonst gilt Preset
+    else if (ParamAMP_StartPresetMode && ParamAMP_ChScenesActive)
+    {
+        uint8_t startupPresetScene = ParamAMP_StartScene;
+        if (startupPresetScene != 0)
+        {
+            applyScene(startupPresetScene);
+            logDebugP("[STARTUP] Szene %u ausgeführt", startupPresetScene);
+        }
+        else
+        {
+            logDebugP("[STARTUP] Keine Szene für Start konfiguriert");
+        }
+    }
+    else
+    {
+        uint8_t startupPreset = ParamAMP_Preset;
+        if (startupPreset != 0)
+        {
+            startAndPlayPresetPlaylist_PST(startupPreset);
+            logDebugP("[STARTUP] Preset %u ausgeführt", startupPreset);
+        }
+        else
+        {
+            logDebugP("[STARTUP] Kein Preset für Start konfiguriert");
+        }
+    }
+
+    // Ein Preset startet die Wiedergabe selbst. AutoPlay sendet POP (Play/Pause-Toggle) und
+    // könnte den gerade puffernden Stream pausieren -> AutoPlay für diesen Start erledigt.
+    if (sendsPreset && !_currentLocked && autoPlayEnabled && !onetimeAutoPlayExecuted)
+    {
+        onetimeAutoPlayExecuted = true;
+        autoPlayPending = false;
+        autoPlayStatusQueried = false;
+        logDebugP("[AUTO] Start-Preset gesendet - AutoPlay nicht noetig");
+    }
+
+    onetimeStartupPresetExecuted = true;
+    startupPresetPending = false;
 }
 
 void PowerAmpChannel::resetStatiInfos()

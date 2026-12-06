@@ -244,13 +244,22 @@ private:
 
 
     // --- Startup Preset ---
+    // Presets (PST) können Internetinhalte enthalten (z.B. Internetradio). Der Verstärker antwortet per UART schon kurz nach dem
+    // Einschalten (-> Alive), WLAN/Internet sind dann aber oft noch nicht verbunden und ein PST für
+    // Internetinhalte verpufft. Deshalb wird vor jedem PST auf die Internetverbindung gewartet (max. STARTUP_PRESET_NET_TIMEOUT).
     bool startupPresetPending = false;
     unsigned long startupPresetStartTime = 0;
     const unsigned long startupPreset_DELAY = 500; // 500ms nach Alive-Erkennung
-    
+    unsigned long startupPresetLastStaPoll = 0;    // letzte STA-Abfrage während des Wartens auf Internet
+    unsigned long startupPresetInternetSince = 0;  // seit wann Internet gemeldet wird (0 = noch nicht)
+    const unsigned long STARTUP_PRESET_STA_POLL    = 3000;  // ms: Internet-Status per STA abfragen, solange gewartet wird
+    const unsigned long STARTUP_PRESET_NET_SETTLE  = 3000;  // ms: nach Internet-Meldung noch warten (Streamingdienst bereit)
+    const unsigned long STARTUP_PRESET_NET_TIMEOUT = 90000; // ms: max. Wartezeit auf Internet, danach trotzdem senden
+
     bool onetimeStartupPresetExecuted = false;   // verhindert mehrfachen Start
     bool startupPresetEnabled = true;  // ETS-Parameter: nach Alive-Erkennung Preset oder Szene starten?
     void handleStartupPreset(void);
+    bool startupSendsPreset(void);     // true, wenn beim Start ein PST gesendet wird (direkt oder über die Start-Szene)
 
     // --- Automute ---
     bool autoMutePending = false;
