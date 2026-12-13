@@ -1721,7 +1721,6 @@ void PowerAmpChannel::handleStartupPreset()
 void PowerAmpChannel::resetStatiInfos()
 {
     logDebugP("[dead] reset Stati");
-    currentVolume = 0;
     string_currentSource = "";
     elapsedTime_ELP = "";
     songMetadataVendor ="";
@@ -1734,7 +1733,8 @@ void PowerAmpChannel::resetStatiInfos()
     internetStatus = false;
 
     String empty = "";
-    KoAMP_ChVolumeStatus.value((uint8_t)0, DPT_Scaling);
+    currentVolume = 0;
+    sendVolumeStatusKO(); // über sendVolumeStatusKO(), damit _volumeStatusSent den gesendeten Wert 0 kennt.
     KoAMP_ChSourceStatus.value(empty.c_str(), DPT_String_8859_1);
     KoAMP_ChSongTitle.value(empty.c_str(), DPT_String_8859_1);
     KoAMP_ChSongArtist.value(empty.c_str(), DPT_String_8859_1);
