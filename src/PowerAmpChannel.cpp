@@ -239,8 +239,9 @@ void PowerAmpChannel::loop()
         currentState = -1; // Warten auf nächsten Start
     }
     checkAliveStatus();
+    handleStartupVolume();
     handleCustomAutoplay();
-    handleCustomAutoMute(); 
+    handleCustomAutoMute();
     handleStartupPreset();
 }
 
@@ -294,6 +295,13 @@ void PowerAmpChannel::setup(bool configured)
     KoAMP_ChAutoPlayStatus.value(autoPlayEnabled, DPT_Switch);
     if (openknxPowerAmpModule.debug()) {
         logDebugP("[INIT] Custom Autoplay: %d", autoPlayEnabled);
+    }
+
+    // --- Lautstärke beim Start initialisieren ---
+    onetimeStartVolumeExecuted = false;
+    startVolumePending = false;
+    if (openknxPowerAmpModule.debug()) {
+        logDebugP("[INIT] Lautstaerke beim Start: %s", ParamAMP_StartVolumeMode ? "letzte beibehalten" : "Einschaltlautstaerke");
     }
 
     // --- Startup Preset initialisieren ---
@@ -1237,6 +1245,10 @@ void PowerAmpChannel::updateAlive()
         deviceAlive = true;
         logDebugP("[ALIVE] AMP antwortet!");
 
+        // Nach Alive-Wiederkehr Lautstärke beim Start erneut ausführen (Verstärker evtl. neu gestartet)
+        onetimeStartVolumeExecuted = false;
+        startVolumePending = false;
+
         // Nach Alive-Wiederkehr ggf. Autoplay triggern
         if (autoPlayEnabled) {
             onetimeAutoPlayExecuted = false;
@@ -1352,8 +1364,18 @@ void PowerAmpChannel::night()
 void PowerAmpChannel::processInputKoDayNight(GroupObject &ko)
 {
     bool value = ko.value(DPT_Switch);
+    const bool isNight = (ParamAMP_DayNight == 1 && value == 0) || (ParamAMP_DayNight == 2 && value == 1);
 
-    if ((ParamAMP_DayNight == 1 && value == 0) || (ParamAMP_DayNight == 2 && value == 1))
+    // Vor der Lautstärke beim Start (z.B. Antwort auf "Lesen bei Init") nur den Modus merken:
+    // handleStartupVolume() sendet dann die passende Lautstärke bzw. lässt die des Verstärkers stehen.
+    if (!onetimeStartVolumeExecuted)
+    {
+        _currentNight = isNight;
+        logDebugP("%s mode - fuer den Start gemerkt", isNight ? "night" : "day");
+        return;
+    }
+
+    if (isNight)
         return night();
 
     return day();
@@ -1557,6 +1579,9 @@ void PowerAmpChannel::handleCustomAutoplay()
 
     if (millis() - autoPlayStartTime < AUTOPLAY_DELAY) return;
 
+    // erst die Lautstärke beim Start, damit die Wiedergabe nicht mit der alten Lautstärke startet
+    if (!onetimeStartVolumeExecuted) return;
+
     // Bei Quelle NET auf Internet warten
     if (string_currentSource == "NET" && !internetStatus) return;
 
@@ -1603,6 +1628,45 @@ void PowerAmpChannel::handleCustomAutoMute()
 }
 
 
+// Lautstärke beim Start: nach Alive-Erkennung einmal die Tag-/Nacht-Lautstärke senden
+// (ETS "Einschaltlautstärke setzen") oder die vom Verstärker gemerkte Lautstärke beibehalten.
+// Vorher wird der Status (STA) abgefragt und STARTUP_VOLUME_DELAY gewartet. So ist bekannt, ob schon
+// etwas läuft, und die Antwort auf das Tag/Nacht-Objekt (Lesen bei Init) ist meist schon eingetroffen.
+void PowerAmpChannel::handleStartupVolume()
+{
+    if (!deviceAlive || onetimeStartVolumeExecuted) return;
+
+    const unsigned long now = millis();
+
+    if (!startVolumePending)
+    {
+        startVolumePending = true;
+        startVolumeStartTime = now;
+        getDeviceStatus_STA(); // Wiedergabestatus abfragen
+        logDebugP("[STARTUP] Lautstaerke beim Start in %lums", STARTUP_VOLUME_DELAY);
+        return;
+    }
+
+    if (now - startVolumeStartTime < STARTUP_VOLUME_DELAY) return;
+
+    onetimeStartVolumeExecuted = true;
+    startVolumePending = false;
+
+    if (ParamAMP_StartVolumeMode == 1)
+    {
+        logDebugP("[STARTUP] Lautstaerke des Verstaerkers bleibt (%u)", currentVolume);
+        return;
+    }
+    // Wie beim Tag/Nacht-Wechsel: eine laufende Wiedergabe nicht in der Lautstärke verändern
+    if (playingStatus_PLA)
+    {
+        logDebugP("[STARTUP] Wiedergabe laeuft bereits - Einschaltlautstaerke nicht gesendet");
+        return;
+    }
+    logDebugP("[STARTUP] Einschaltlautstaerke (%s)", _currentNight ? "Nacht" : "Tag");
+    setDefaultVolume(); // wählt Tag/Nacht, beachtet die Sperre und die Begrenzung
+}
+
 // true, wenn beim Start ein Preset (PST) gesendet wird - direkt oder über die Start-Szene.
 // Gleiche Auswahl-Logik wie in handleStartupPreset() / applyScene().
 bool PowerAmpChannel::startupSendsPreset()
@@ -1639,6 +1703,10 @@ void PowerAmpChannel::handleStartupPreset()
     }
 
     if (now - startupPresetStartTime < startupPreset_DELAY) return;
+
+    // erst die Lautstärke beim Start, damit eine Szenen-Lautstärke sie überschreibt
+    // und das Preset nicht mit der alten Lautstärke anläuft
+    if (!onetimeStartVolumeExecuted) return;
 
     const bool sendsPreset = startupSendsPreset();
 

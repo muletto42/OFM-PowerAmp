@@ -41,13 +41,14 @@ Zusätzlich werden Statusinformationen, Metadaten sowie der Alive-Status zurück
 | **VolumeStepValue** | Schrittweite der Lautstärkeänderung | Zahl |
 | **LimitMaxVolume** | Maximal erlaubte Lautstärke | Zahl (0–100) |
 | **VolumeDay / VolumeNight** | Standardlautstärken für Tag/Nacht | Zahl |
+| **Lautstärke beim Start** | Einschaltlautstärke senden oder die vom Verstärker gemerkte Lautstärke beibehalten | Einschaltlautstärke setzen / Letzte Lautstärke beibehalten |
 | **Lock** | Bedienung sperren (Bedienbefehle per KO werden ignoriert, siehe „Zentrale Sperre“) | Bool |
 | **DayNight** | Aktiviert Tag-/Nachtmodus | Bool |
 | **AliveTimeInterval** | Alive-Meldungsintervall | Sekunden |
 | **AliveCheckBox** | Alive-Status auf den Bus senden | Bool |
 | **Mit Preset oder Szene starten** | Aktiviert Preset- oder Szenenstart nach Erkennung des Alive-Status | Ja / Nein |
 
-Nach erkannter Alive-Verbindung wird das konfigurierte Start-Preset/Szene mit kurzer Verzögerung gestartet.
+Nach erkannter Alive-Verbindung wird das konfigurierte Start-Preset/Szene mit kurzer Verzögerung gestartet, frühestens nach der Lautstärke beim Start (ca. 1 s nach Alive).
 Wird dabei ein Preset gestartet (direkt oder über die Start-Szene), wartet das Modul zusätzlich, bis der Verstärker eine Internetverbindung meldet, und danach noch ca. 3 s. Hintergrund: Ein Preset mit Internetinhalt (z.B. Internetradio) würde ohne Verbindung vom Verstärker ignoriert. Meldet der Verstärker nach 90 s noch kein Internet, wird das Preset trotzdem gesendet.
 Ist zusätzlich AutoPlay aktiv, wartet AutoPlay auf das Start-Preset; wurde ein Preset gesendet, entfällt AutoPlay für diesen Start.
 
@@ -118,23 +119,40 @@ Der Kanal-Tab wird angezeigt und kann vollständig parametriert werden.
 Die Suspendierung wird separat im Kanal-Tab geschaltet. Ein suspendierter Kanal bleibt sichtbar und parametrierbar, sendet und empfängt jedoch keine Telegramme. Dies eignet sich zur Fehlersuche, ohne die Konfiguration zu verlieren.
 
 
+<!-- DOC HelpContext="Lautstaerke-beim-Start" -->
+#### **Lautstärke beim Start**
+
+Legt fest, was mit der Lautstärke passiert, sobald der Verstärker erreichbar ist: nach einem Neustart des Moduls und wenn der Verstärker nach einem Ausfall wieder antwortet.
+
+##### **Einschaltlautstärke setzen**
+
+Das Modul sendet ca. 1 s nach der Alive-Erkennung die Einschaltlautstärke, bei aktivierter Tag-/Nacht-Funktion die Lautstärke für Tag bzw. Nacht. Läuft bereits eine Wiedergabe oder ist der Kanal gesperrt, wird nichts gesendet.
+
+##### **Letzte Lautstärke beibehalten**
+
+Das Modul ändert die Lautstärke beim Start nicht. Es gilt die Lautstärke, die sich der Verstärker selbst gemerkt hat. Ohne Tag-/Nacht-Funktion wird deshalb keine Einschaltlautstärke angezeigt.
+Bei aktivierter Tag-/Nacht-Funktion wird die Tag- bzw. Nachtlautstärke weiterhin gesendet, wenn das Objekt "Tag / Nacht" nach dem Start ein Telegramm empfängt.
+
+Telegramme auf "Tag / Nacht", die vor dem Start eintreffen (z.B. Antworten auf "Lesen bei Init"), legen nur fest, ob Tag oder Nacht gilt.
+Eine Start-Szene mit eigener Lautstärke wird danach ausgeführt und überschreibt die Lautstärke in beiden Fällen.
+
 <!-- DOC HelpContext="Lautstaerke" -->
 <!-- DOCCONTENT
-Hier wird die Einschaltlautstärke festgelegt.  
+Hier wird die Einschaltlautstärke festgelegt. Sie wird beim Start gesendet, wenn "Lautstärke beim Start" auf "Einschaltlautstärke setzen" steht.  
 Bei aktivierter Tag-/Nacht-Funktion können unterschiedliche Lautstärken definiert werden.
 DOCCONTENT -->
 #### **Lautstärke**
-Hier wird die Einschaltlautstärke festgelegt.  
+Hier wird die Einschaltlautstärke festgelegt. Sie wird beim Start gesendet, wenn "Lautstärke beim Start" auf "Einschaltlautstärke setzen" steht.  
 Bei aktivierter Tag-/Nacht-Funktion können unterschiedliche Lautstärken definiert werden.
 
 <!-- DOC HelpContext="Lautstaerke-Tag" -->
 <!-- DOCCONTENT
-Hier wird die Einschaltlautstärke festgelegt.  
+Lautstärke für den Tag. Sie wird beim Umschalten auf Tag gesendet und, wenn "Lautstärke beim Start" auf "Einschaltlautstärke setzen" steht, auch beim Start, solange Tag gilt.  
 DOCCONTENT -->
 
 <!-- DOC HelpContext="Lautstaerke-Nacht" -->
 <!-- DOCCONTENT
-Hier wird die Einschaltlautstärke für die Nacht festgelegt. 
+Lautstärke für die Nacht. Sie wird beim Umschalten auf Nacht gesendet und, wenn "Lautstärke beim Start" auf "Einschaltlautstärke setzen" steht, auch beim Start, solange Nacht gilt.  
 DOCCONTENT -->
 
 
@@ -165,7 +183,7 @@ Beim Sperren wird die Wiedergabe gestoppt. Solange die Sperre aktiv ist, gilt:
 
 - Bedienbefehle über Objekte werden ignoriert: Lautstärke (Wert und +/-), Mute, Play/Pause, Stop, Weiter, Zurück, Quelle, Szene und Preset.
 - Tag/Nacht wird umgeschaltet, die zugehörige Lautstärke aber nicht gesendet.
-- AutoPlay und der Start mit Preset oder Szene werden übersprungen.
+- AutoPlay, die Einschaltlautstärke und der Start mit Preset oder Szene werden übersprungen.
 - Statusmeldungen, Alive und AutoMute laufen weiter.
 
 Nach dem Entsperren sind alle Bedienbefehle wieder möglich. Ignorierte Befehle werden nicht nachgeholt.

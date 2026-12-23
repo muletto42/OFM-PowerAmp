@@ -23,7 +23,7 @@
               <!-- Memory Layout
               Union SizeInBit="72" (9 Bytes, Offset 0-8)
                 ├── Byte 0: Flags-A (Active, Suspended, ScenesActive, [Bit3 frei], AutoPlay, AutoMute, AliveCheckBox, StartPresetEnable)
-                ├── Byte 1: Flags-B (DayNight Bit0-1, Lock Bit2-3, StartPresetMode Bit4, [Bit5-7 frei])
+                ├── Byte 1: Flags-B (DayNight Bit0-1, Lock Bit2-3, StartPresetMode Bit4, StartVolumeMode Bit5, [Bit6-7 frei])
                 ├── Byte 2: frei (früher ungenutzter Parameter "Source")
                 ├── Byte 3: VolumeDay
                 ├── Byte 4: VolumeNight
@@ -66,7 +66,9 @@
                 <Parameter Id="%AID%_UP-%TT%%CC%009" Name="%C%Lock"              ParameterType="%AID%_PT-AMPLock"          Offset="1" BitOffset="2" Text="Zentrale Sperre"   Value="0" />
                 <!-- 1 Bit: Start mit Preset oder Szene -->
                 <Parameter Id="%AID%_UP-%TT%%CC%036" Name="%C%StartPresetMode"   ParameterType="%AID%_PT-StartPresetMode" Offset="1" BitOffset="4" Text="Starten mit" Value="0" />
-                <!-- Bits 5-7: reserviert -->
+                <!-- 1 Bit: Lautstärke beim Start (0=Einschaltlautstärke setzen, 1=letzte Lautstärke beibehalten) -->
+                <Parameter Id="%AID%_UP-%TT%%CC%038" Name="%C%StartVolumeMode"   ParameterType="%AID%_PT-StartVolumeMode" Offset="1" BitOffset="5" Text="Lautstärke beim Start" Value="0" />
+                <!-- Bits 6-7: reserviert -->
 
                 <!-- Byte 2: frei (früher ungenutzter Parameter "Source") -->
                 <!-- Byte 3: Lautstärke Tag -->
@@ -164,9 +166,10 @@
               <ParameterRef Id="%AID%_UP-%TT%%CC%036_R-%TT%%CC%03601" RefId="%AID%_UP-%TT%%CC%036" />
               <ParameterRef Id="%AID%_UP-%TT%%CC%037_R-%TT%%CC%03701" RefId="%AID%_UP-%TT%%CC%037" />
 
-              <!-- Flags-B: DayNight, Lock -->
+              <!-- Flags-B: DayNight, Lock, StartVolumeMode -->
               <ParameterRef Id="%AID%_UP-%TT%%CC%007_R-%TT%%CC%00701" RefId="%AID%_UP-%TT%%CC%007" />
               <ParameterRef Id="%AID%_UP-%TT%%CC%009_R-%TT%%CC%00901" RefId="%AID%_UP-%TT%%CC%009" />
+              <ParameterRef Id="%AID%_UP-%TT%%CC%038_R-%TT%%CC%03801" RefId="%AID%_UP-%TT%%CC%038" />
 
               <!-- Lautstärke: zwei Varianten (mit und ohne Tag/Nacht) -->
               <ParameterRef Id="%AID%_UP-%TT%%CC%004_R-%TT%%CC%00401" RefId="%AID%_UP-%TT%%CC%004" Text="Lautstaerke" />
@@ -415,11 +418,17 @@ K30  - reserviert -    Dummy-KO (ohne ComObjectRef, in der ETS unsichtbar), legt
                             <ComObjectRefRef RefId="%AID%_O-%TT%%CC%010_R-%TT%%CC%01002" />
                           </when>
                         </choose>
+                        <!-- Lautstärke beim Start -->
+                        <ParameterRefRef RefId="%AID%_UP-%TT%%CC%038_R-%TT%%CC%03801" IndentLevel="1" HelpContext="AMP-Lautstaerke-beim-Start" />
                         <!-- Volume -->
                         <choose ParamRefId="%AID%_UP-%TT%%CC%007_R-%TT%%CC%00701">
                           <when test="0">
-                            <!-- Lautstärke -->
-                            <ParameterRefRef RefId="%AID%_UP-%TT%%CC%004_R-%TT%%CC%00401" IndentLevel="1" HelpContext="AMP-Lautstaerke"/> 
+                            <!-- Lautstärke: ohne Tag/Nacht nur für den Start genutzt -->
+                            <choose ParamRefId="%AID%_UP-%TT%%CC%038_R-%TT%%CC%03801">
+                              <when test="0">
+                                <ParameterRefRef RefId="%AID%_UP-%TT%%CC%004_R-%TT%%CC%00401" IndentLevel="1" HelpContext="AMP-Lautstaerke"/>
+                              </when>
+                            </choose>
                           </when>
                           <when test=">0">
                             <!-- Lautstärke (Tag) -->

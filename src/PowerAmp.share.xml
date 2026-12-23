@@ -74,6 +74,13 @@
                   <Enumeration Text="Szene" Value="1" Id="%ENID%" />
                 </TypeRestriction>
               </ParameterType>
+              <!-- Lautstärke beim Start: 0 = Tag-/Nacht-Lautstärke senden, 1 = Lautstärke des Verstärkers nicht ändern -->
+              <ParameterType Id="%AID%_PT-StartVolumeMode" Name="StartVolumeMode">
+                <TypeRestriction Base="Value" SizeInBit="1">
+                  <Enumeration Text="Einschaltlautstärke setzen" Value="0" Id="%ENID%" />
+                  <Enumeration Text="Letzte Lautstärke beibehalten" Value="1" Id="%ENID%" />
+                </TypeRestriction>
+              </ParameterType>
               <ParameterType Id="%AID%_PT-SceneMuteState" Name="SceneMuteState">
                   <TypeRestriction Base="Value" SizeInBit="8">
                     <Enumeration Text="Keine Änderung" Value="0" Id="%ENID%" />

@@ -243,6 +243,16 @@ private:
     void updateAlive(void);
 
 
+    // --- Lautstärke beim Start ---
+    // ETS "Lautstärke beim Start": nach Alive-Erkennung die Tag-/Nacht-Lautstärke senden oder die vom
+    // Verstärker gemerkte Lautstärke beibehalten. Läuft vor Start-Preset/-Szene und AutoPlay, eine
+    // Szenen-Lautstärke überschreibt sie also. Bis dahin merkt sich das Tag/Nacht-Objekt nur den Modus.
+    bool startVolumePending = false;
+    unsigned long startVolumeStartTime = 0;
+    const unsigned long STARTUP_VOLUME_DELAY = 1000; // ms nach Alive-Erkennung: STA-Antwort (Wiedergabe?) und Tag/Nacht-Objekt abwarten
+    bool onetimeStartVolumeExecuted = false;         // verhindert mehrfaches Senden, wird bei Alive-Wiederkehr zurückgesetzt
+    void handleStartupVolume(void);
+
     // --- Startup Preset ---
     // Presets (PST) können Internetinhalte enthalten (z.B. Internetradio). Der Verstärker antwortet per UART schon kurz nach dem
     // Einschalten (-> Alive), WLAN/Internet sind dann aber oft noch nicht verbunden und ein PST für
